@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>镜光谜阵 MIRROR LIGHT · 星光工坊大冒险</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#04040e; }
+  body { font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif; color:#e8f4ff; user-select:none; }
+  #wrap { position:relative; width:100%; height:100%; display:flex; flex-direction:column; align-items:center; }
+  #hud { width:100%; max-width:1100px; display:flex; justify-content:space-between; align-items:center;
+         padding:8px 14px; gap:8px; flex-wrap:wrap; z-index:5; }
+  .hud-box { background:rgba(10,16,40,.75); border:1px solid rgba(90,200,255,.35); border-radius:10px;
+             padding:5px 12px; font-size:14px; letter-spacing:.5px; box-shadow:0 0 12px rgba(60,160,255,.15) inset; }
+  .hud-box b { color:#7ee2ff; font-size:17px; }
+  .hud-box .warn { color:#ff7d9c; }
+  .btn { cursor:pointer; background:linear-gradient(180deg,#123a6e,#0a2450); color:#cfeaff; border:1px solid #4db8ff;
+         border-radius:10px; padding:7px 16px; font-size:15px; font-weight:700; letter-spacing:1px;
+         box-shadow:0 0 14px rgba(77,184,255,.35); transition:transform .08s, box-shadow .15s; }
+  .btn:hover { box-shadow:0 0 22px rgba(77,184,255,.6); transform:translateY(-1px); }
+  .btn:active { transform:scale(.96); }
+  .btn.big { font-size:20px; padding:12px 42px; border-radius:14px; }
+  .btn.gold { background:linear-gradient(180deg,#8a5a12,#5f3c08); border-color:#ffc44d; color:#ffe9b0;
+              box-shadow:0 0 16px rgba(255,196,77,.4); }
+  #stage { position:relative; flex:1; width:100%; display:flex; align-items:center; justify-content:center; }
+  canvas { display:block; border-radius:14px; box-shadow:0 0 40px rgba(50,120,255,.25), 0 0 0 1px rgba(90,200,255,.25); touch-action:none; }
+  .overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+             background:rgba(3,4,16,.82); backdrop-filter:blur(3px); z-index:10; text-align:center; padding:20px; }
+  .hidden { display:none !important; }
+  h1.title { font-size:44px; letter-spacing:6px; color:#aee9ff; text-shadow:0 0 24px #38b6ff,0 0 60px #1a6cff; }
+  .subtitle { font-size:17px; color:#ffd98a; letter-spacing:4px; margin:6px 0 14px; text-shadow:0 0 14px rgba(255,190,80,.6); }
+  .story { max-width:560px; font-size:15px; line-height:1.8; color:#c6dcf5; margin-bottom:14px; }
+  .howto { max-width:600px; text-align:left; font-size:14px; line-height:1.9; color:#b9d6f2;
+           background:rgba(10,20,50,.6); border:1px solid rgba(90,200,255,.25); border-radius:12px; padding:12px 20px; margin-bottom:16px; }
+  .howto b { color:#7ee2ff; }
+  .bubble { position:absolute; left:50%; transform:translateX(-50%); bottom:14px; z-index:8; max-width:86%;
+            background:rgba(8,14,38,.92); border:1px solid rgba(255,210,120,.55); border-radius:14px;
+            padding:9px 16px; font-size:15px; color:#ffe9c4; box-shadow:0 4px 24px rgba(0,0,0,.5);
+            display:flex; align-items:center; gap:10px; }
+  .bubble .who { color:#ffb35c; font-weight:700; white-space:nowrap; }
+  .score-line { font-size:17px; line-height:2; color:#d9ecff; }
+  .score-line b { color:#ffd98a; }
+  .big-score { font-size:40px; color:#7ee2ff; text-shadow:0 0 20px #38b6ff; margin:6px 0; }
+  #toast { position:absolute; top:12px; left:50%; transform:translateX(-50%); z-index:9;
+           background:rgba(40,6,20,.92); border:1px solid #ff5c7a; color:#ffd3dd; border-radius:10px;
+           padding:8px 18px; font-size:15px; opacity:0; transition:opacity .25s; pointer-events:none; }
+  .lvl-title { font-size:26px; color:#aee9ff; letter-spacing:3px; text-shadow:0 0 16px #38b6ff; margin-bottom:8px; }
+  .kbd { background:#16264d; border:1px solid #3d6bb0; border-bottom-width:3px; border-radius:5px; padding:0 6px; font-size:12px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud">
+    <div class="hud-box"><span id="lbScore">分数</span> <b id="hScore">0</b></div>
+    <div class="hud-box"><span id="lbLevel">关卡</span> <b id="hLevel">1 / 12</b></div>
+    <div class="hud-box"><span id="lbMoves">步数</span> <b id="hMoves">0</b> <span id="hPar" style="color:#8fb8dd;font-size:12px"></span></div>
+    <div class="hud-box"><span id="lbLives">生命</span> <b id="hLives">♥♥♥</b></div>
+    <div class="hud-box"><span id="lbTime">时间</span> <b id="hTime">0:00</b></div>
+    <button class="btn" id="btnRestart">↺ 重开本关</button>
+    <button class="btn" id="btnMute">🔊 音效</button>
+    <button class="btn" id="btnLang">EN</button>
+  </div>
+  <div id="stage">
+    <canvas id="game" width="1000" height="620"></canvas>
+    <div id="toast"></div>
+    <div class="bubble hidden" id="bubble"><span class="who" id="bubbleWho">光匠：</span><span id="bubbleText"></span></div>
+
+    <div class="overlay" id="scrStart">
+      <canvas id="foxStart" width="170" height="170"></canvas>
+      <h1 class="title" id="gameTitle">镜光谜阵</h1>
+      <div class="subtitle" id="gameSubtitle">MIRROR LIGHT · 星光工坊大冒险</div>
+      <div class="story" id="storyText">星光工坊被黑暗吞没了！小狐狸<b style="color:#ffb35c">光匠</b>提着小灯，
+        要一间一间点亮工坊的水晶灯。走到镜子旁边转动它、推它到位，
+        把激光束引到每一颗水晶上——最后一关，点亮工坊核心！</div>
+      <div class="howto" id="howtoBox">
+        🦊 <b>走动</b>：方向键 / WASD，或点击（触摸）目标格，光匠自己走过去<br>
+        🔄 <b>旋转镜子</b>：走到镜子旁按 <span class="kbd">空格</span>，或直接点镜子<br>
+        🧱 <b>推镜子</b>：朝镜子走过去，就能把它推一格（墙和水晶推不动）<br>
+        💎 <b>目标</b>：让激光点亮全部水晶；彩色水晶要同色光，数字水晶按顺序点<br>
+        ⚠️ <b>步数有限</b>：旋转和推镜子都算一步，步数用完扣一条命（共 3 条）
+      </div>
+      <button class="btn big gold" id="btnPlay">开始冒险 ▶</button>
+      <button class="btn" id="btnLangStart" style="margin-top:10px">EN</button>
+      <div style="margin-top:12px;color:#8fb8dd;font-size:13px"><span id="lbHigh">最高分</span> <span id="startHigh">0</span></div>
+    </div>
+
+    <div class="overlay hidden" id="scrIntro">
+      <div class="lvl-title" id="introTitle">第 1 关</div>
+      <canvas id="foxIntro" width="130" height="130"></canvas>
+      <div class="story" id="introLine" style="font-size:17px;color:#ffe9c4"></div>
+      <div class="score-line" id="introInfo"></div>
+      <button class="btn big" id="btnGo" style="margin-top:14px">出发！</button>
+    </div>
+
+    <div class="overlay hidden" id="scrClear">
+      <div class="lvl-title" id="clearTitle">✦ 点亮啦！ ✦</div>
+      <canvas id="foxClear" width="150" height="150"></canvas>
+      <div class="story" id="clearLine" style="color:#ffe9c4;font-size:16px"></div>
+      <div class="score-line" id="clearDetail"></div>
+      <button class="btn big gold" id="btnNext" style="margin-top:12px">下一关 ▶</button>
+    </div>
+
+    <div class="overlay hidden" id="scrOver">
+      <div class="lvl-title" id="overTitle">工坊又暗下去了…</div>
+      <canvas id="foxOver" width="150" height="150"></canvas>
+      <div class="story" id="overLine" style="color:#ffe9c4;font-size:16px"></div>
+      <div class="score-line" id="lbFinalScore">最终分数</div>
+      <div class="big-score" id="overScore">0</div>
+      <div class="score-line" id="overDetail"></div>
+      <button class="btn big gold" id="btnAgain" style="margin-top:12px">再来一次 ↺</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= 基础常量 ================= */
+const DIRS = { N:[0,-1], E:[1,0], S:[0,1], W:[-1,0] };
+const DIR_LIST = ['N','E','S','W'];
+const REFLECT = { '/':{N:'E',E:'N',S:'W',W:'S'}, '\\':{N:'W',W:'N',S:'E',E:'S'} };
+const COLORS = { W:'#ffffff', R:'#ff4d6d', G:'#3dff8e', B:'#4dc3ff', Y:'#ffe14d' };
+const COLOR_NAME = { W:'白', R:'红', G:'绿', B:'蓝', Y:'黄' };
+const $ = id => document.getElementById(id);
+
+/* ================= 双语文案（中/英） ================= */
+let LANG = localStorage.getItem('mirrorLightLang') || 'zh';
+const I18N = {
+  zh: {
+    pageTitle:'镜光谜阵 MIRROR LIGHT · 星光工坊大冒险',
+    title:'镜光谜阵', subtitle:'MIRROR LIGHT · 星光工坊大冒险',
+    story:'星光工坊被黑暗吞没了！小狐狸<b style="color:#ffb35c">光匠</b>提着小灯，要一间一间点亮工坊的水晶灯。走到镜子旁边转动它、推它到位，把激光束引到每一颗水晶上——最后一关，点亮工坊核心！',
+    howto:'🦊 <b>走动</b>：方向键 / WASD，或点击（触摸）目标格，光匠自己走过去<br>'+
+          '🔄 <b>旋转镜子</b>：走到镜子旁按 <span class="kbd">空格</span>，或直接点镜子<br>'+
+          '🧱 <b>推镜子</b>：朝镜子走过去，就能把它推一格（墙和水晶推不动）<br>'+
+          '💎 <b>目标</b>：让激光点亮全部水晶；彩色水晶要同色光，数字水晶按顺序点<br>'+
+          '⚠️ <b>步数有限</b>：旋转和推镜子都算一步，步数用完扣一条命（共 3 条）',
+    play:'开始冒险 ▶', high:'最高分',
+    score:'分数', level:'关卡', moves:'步数', lives:'生命', time:'时间',
+    par:n=>'最优 '+n+' 步', restart:'↺ 重开本关', soundOn:'🔊 音效', soundOff:'🔇 静音',
+    who:'光匠：',
+    introTitle:(n,name)=>'第 '+n+' 关 · '+name,
+    introInfo:(c,p,m)=>`水晶 <b>${c}</b> 颗 · 最优 <b>${p}</b> 步 · 步数上限 <b>${m}</b>`,
+    go:'出发！',
+    clearTitle:'✦ 点亮啦！ ✦',
+    clearDetail:(base,mb,moves,par,tb,sec,sb,total,score)=>
+      `过关 <b>${base}</b> ＋ 步数奖励 <b>${mb}</b>（用了 ${moves} 步，最优 ${par} 步）<br>`+
+      `时间奖励 <b>${tb}</b>（${sec} 秒）＋ 连对加成 <b>${sb}</b><br>`+
+      `本关得分 <b style="font-size:22px">${total}</b>　总分 <b>${score}</b>`,
+    next:'下一关 ▶', finish:'完成冒险 🎉',
+    overLose:'工坊又暗下去了…', overWin:'🎉 星光工坊全部点亮！',
+    finalScore:'最终分数',
+    overDetailLose:(n,h)=>`到达第 <b>${n}</b> 关 · 最高分 <b>${h}</b>`,
+    overDetailWin:(n,h)=>`通关全部 <b>${n}</b> 关 · 最高分 <b>${h}</b>`,
+    again:'再来一次 ↺',
+    toastBlocked:'那边走不过去，被挡住啦',
+    toastNoMirror:'旁边没有能转的镜子，先走过去',
+    toastCantReach:'光匠走不到那面镜子旁边',
+    toastRestart:'本关重开啦',
+    livesLeft:n=>'（剩 '+n+' 条命）'
+  },
+  en: {
+    pageTitle:'MIRROR LIGHT · Starlight Workshop Adventure',
+    title:'MIRROR LIGHT', subtitle:'Starlight Workshop Adventure',
+    story:'The Starlight Workshop has been swallowed by darkness! <b style="color:#ffb35c">Lumi the Light Keeper</b>, a little fox with a lantern, must light up the workshop\'s crystal lamps room by room. Walk up to a mirror to turn it, or push it into place, and guide the laser beam onto every crystal — light the workshop\'s core in the final level!',
+    howto:'🦊 <b>Move</b>: Arrow keys / WASD, or click (tap) a tile and Lumi will walk there<br>'+
+          '🔄 <b>Rotate a mirror</b>: stand next to it and press <span class="kbd">Space</span>, or click the mirror<br>'+
+          '🧱 <b>Push a mirror</b>: walk into it to push it one tile (walls and crystals can\'t be pushed)<br>'+
+          '💎 <b>Goal</b>: light every crystal with the laser; colored crystals need matching light, numbered ones must light in order<br>'+
+          '⚠️ <b>Limited moves</b>: rotating and pushing each cost one move; run out and you lose a life (3 total)',
+    play:'Start Adventure ▶', high:'High Score',
+    score:'Score', level:'Level', moves:'Moves', lives:'Lives', time:'Time',
+    par:n=>'Par '+n, restart:'↺ Restart', soundOn:'🔊 Sound', soundOff:'🔇 Muted',
+    who:'Lumi:',
+    introTitle:(n,name)=>'Level '+n+' · '+name,
+    introInfo:(c,p,m)=>`<b>${c}</b> crystals · Par <b>${p}</b> moves · Move limit <b>${m}</b>`,
+    go:'Let\'s go!',
+    clearTitle:'✦ It\'s lit! ✦',
+    clearDetail:(base,mb,moves,par,tb,sec,sb,total,score)=>
+      `Clear <b>${base}</b> + Move bonus <b>${mb}</b> (${moves} ${moves===1?'move':'moves'}, par ${par})<br>`+
+      `Time bonus <b>${tb}</b> (${sec}s) + Streak bonus <b>${sb}</b><br>`+
+      `Level score <b style="font-size:22px">${total}</b>　Total <b>${score}</b>`,
+    next:'Next Level ▶', finish:'Finish Adventure 🎉',
+    overLose:'The workshop went dark again…', overWin:'🎉 The whole workshop is lit!',
+    finalScore:'Final Score',
+    overDetailLose:(n,h)=>`Reached level <b>${n}</b> · High score <b>${h}</b>`,
+    overDetailWin:(n,h)=>`Cleared all <b>${n}</b> levels · High score <b>${h}</b>`,
+    again:'Play Again ↺',
+    toastBlocked:'Can\'t get there — the way is blocked',
+    toastNoMirror:'No mirror within reach — walk up to one first',
+    toastCantReach:'Lumi can\'t reach that mirror',
+    toastRestart:'Level restarted',
+    livesLeft:n=>' ('+n+(n===1?' life':' lives')+' left)'
+  }
+};
+function t(key,...args){
+  const v = I18N[LANG][key];
+  return typeof v==='function' ? v(...args) : v;
+}
+function colorName(c){ return LANG==='en' ? c : COLOR_NAME[c]; }
+function lvlName(L){ return LANG==='en' ? L.nameEn : L.name; }
+function lvlLine(L){ return LANG==='en' ? L.lineEn : L.line; }
+function setLang(lang){
+  LANG = lang;
+  localStorage.setItem('mirrorLightLang', lang);
+  applyLang();
+}
+function applyLang(){
+  document.title = t('pageTitle');
+  document.documentElement.lang = LANG==='en' ? 'en' : 'zh-CN';
+  const other = LANG==='en' ? '中文' : 'EN';
+  $('btnLang').textContent = other;
+  $('btnLangStart').textContent = other;
+  $('lbScore').textContent = t('score');
+  $('lbLevel').textContent = t('level');
+  $('lbMoves').textContent = t('moves');
+  $('lbLives').textContent = t('lives');
+  $('lbTime').textContent = t('time');
+  $('btnRestart').textContent = t('restart');
+  $('btnMute').textContent = AudioSys.muted ? t('soundOff') : t('soundOn');
+  $('bubbleWho').textContent = t('who');
+  $('gameTitle').textContent = t('title');
+  $('gameSubtitle').textContent = t('subtitle');
+  $('storyText').innerHTML = t('story');
+  $('howtoBox').innerHTML = t('howto');
+  $('btnPlay').textContent = t('play');
+  $('lbHigh').textContent = t('high');
+  $('btnGo').textContent = t('go');
+  $('clearTitle').textContent = t('clearTitle');
+  $('lbFinalScore').textContent = t('finalScore');
+  $('btnAgain').textContent = t('again');
+  if(G.grid){
+    $('introTitle').textContent = t('introTitle', G.levelIdx+1, lvlName(LEVELS[G.levelIdx]));
+    $('introLine').textContent = '「'+lvlLine(LEVELS[G.levelIdx])+'」';
+    $('introInfo').innerHTML = t('introInfo', totalCrystals(), G.par, G.moveLimit);
+  }
+  if(G.lastClear){
+    const c=G.lastClear;
+    $('clearLine').textContent = c.last ? winLine() : clearLines()[G.levelIdx%clearLines().length];
+    $('clearDetail').innerHTML = t('clearDetail', c.base, c.moveBonus, c.moves, c.par, c.timeBonus, c.sec, c.streakBonus, c.total, G.score);
+    $('btnNext').textContent = c.last ? t('finish') : t('next');
+  }
+  if(G.overKind){
+    $('overTitle').textContent = G.overKind==='win' ? t('overWin') : t('overLose');
+    $('overLine').textContent = G.overKind==='win' ? winLine() : overLine();
+    $('overDetail').innerHTML = G.overKind==='win'
+      ? t('overDetailWin', LEVELS.length, G.high)
+      : t('overDetailLose', G.levelIdx+1, G.high);
+  }
+  updateHUD();
+}
+
+/* ================= 音效（WebAudio 合成） ================= */
+const AudioSys = {
+  ctx:null, muted:false,
+  init(){ if(!this.ctx){ try{ this.ctx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+          if(this.ctx && this.ctx.state==='suspended') this.ctx.resume(); },
+  tone(freq, dur, type, vol, slideTo, delay){
+    if(!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime + (delay||0);
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type||'sine'; o.frequency.setValueAtTime(freq, t);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t+dur);
+    g.gain.setValueAtTime(vol||0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g); g.connect(this.ctx.destination);
+    o.start(t); o.stop(t+dur+0.02);
+  },
+  step(){ this.tone(180+Math.random()*40, .05, 'triangle', .05); },
+  rotate(){ this.tone(520, .08, 'square', .07, 760); },
+  push(){ this.tone(140, .12, 'sawtooth', .08, 90); },
+  bump(){ this.tone(110, .08, 'square', .06, 80); },
+  lit(n){ this.tone(660+n*90, .18, 'sine', .14); this.tone(990+n*90, .22, 'sine', .08, null, .05); },
+  clear(){ [523,659,784,1047].forEach((f,i)=>this.tone(f,.22,'triangle',.13,null,i*.09)); },
+  fail(){ this.tone(320,.3,'sawtooth',.1,110); },
+  click(){ this.tone(700,.05,'square',.06); }
+};
+
+/* ================= 关卡数据 =================
+   图例: . 空地  # 墙  > < ^ v 发射器  / \ 可动镜  f F 固定镜(/ \)
+        x X 分光镜(/ \)  * 水晶(任意色)  R G B Y 彩色水晶
+        r g b y 变色器  e w n s 单向门(光只许朝该方向过)
+        1-9 顺序水晶  @ 光匠出生点
+   solution: 自测用解法动作 rot=旋转 push=推镜(从对侧站位推) */
+const LEVELS = [
+{ name:'第一束光', nameEn:'First Light', par:1,
+  line:'工坊黑了好久啦……走到镜子旁边，按空格转一转，把光引到水晶上！',
+  lineEn:'The workshop has been dark for so long… Stand next to the mirror and press Space to turn it — guide the light onto the crystal!',
+  rows:[
+    '..*..',
+    '.....',
+    '>.M..',
+    '..@..',
+    '.....'],
+  solution:[{a:'rot',x:2,y:2}] },
+{ name:'拐个弯', nameEn:'Around the Corner', par:2,
+  line:'光是会拐弯的！两面镜子都要转对方向哦。',
+  lineEn:'Light can turn corners! Both mirrors need to face the right way.',
+  rows:[
+    '.....',
+    '*.../',
+    '.....',
+    '..@..',
+    '>...M'],
+  solution:[{a:'rot',x:4,y:4},{a:'rot',x:4,y:1}] },
+{ name:'推一推', nameEn:'Give It a Push', par:2,
+  line:'这面镜子站错位置啦……朝它走过去，把它推到位，再转一转！',
+  lineEn:'That mirror is in the wrong spot… Walk into it to push it into place, then turn it!',
+  rows:[
+    '.....*',
+    '......',
+    '......',
+    '.....*',
+    '......',
+    '>..@M.'],
+  solution:[{a:'push',x:4,y:5,dir:'E'},{a:'rot',x:5,y:5}] },
+{ name:'绕墙走', nameEn:'Around the Wall', par:3,
+  line:'墙挡住了光，也挡住了我的路……光要绕，我也要绕！',
+  lineEn:'The wall blocks the light — and my path too… The light has to go around, and so do I!',
+  rows:[
+    '..M../',
+    '...#..',
+    '...#..',
+    '>.M#.*',
+    '..@...',
+    '......'],
+  solution:[{a:'rot',x:2,y:3},{a:'rot',x:2,y:0},{a:'rot',x:5,y:0}] },
+{ name:'一分为二', nameEn:'Split in Two', par:2,
+  line:'哇，分光镜！一束光能变成两束，两个方向一起点亮！',
+  lineEn:'Wow, a splitter! One beam becomes two — light both ways at once!',
+  rows:[
+    '...*...',
+    '.......',
+    '.......',
+    '>..X./.',
+    '.......',
+    '..@....',
+    '.....*.'],
+  solution:[{a:'rot',x:3,y:3},{a:'rot',x:5,y:3}] },
+{ name:'染个颜色', nameEn:'Add Some Color', par:2,
+  line:'红水晶只认红光！让光先穿过红色的变色器吧。',
+  lineEn:'The red crystal only accepts red light! Send the beam through the red color changer first.',
+  rows:[
+    '*../...',
+    '.......',
+    '.......',
+    '>r.X..R',
+    '.......',
+    '..@....',
+    '.......'],
+  solution:[{a:'rot',x:3,y:3},{a:'rot',x:3,y:0}] },
+{ name:'单行道', nameEn:'One-Way Street', par:3,
+  line:'单行道只许光朝一个方向过，逆行会被挡住哦，小心！',
+  lineEn:'One-way gates only let light pass in one direction — going the wrong way gets blocked. Careful!',
+  rows:[
+    '>...../',
+    '......s',
+    '.......',
+    '*......',
+    '.......',
+    '..@....',
+    '/.....M'],
+  solution:[{a:'rot',x:6,y:0},{a:'rot',x:6,y:6},{a:'rot',x:0,y:6}] },
+{ name:'按顺序来', nameEn:'In Order', par:2,
+  line:'带数字的水晶要按 1、2、3 的顺序点亮，顺序错了可不算！',
+  lineEn:'Numbered crystals must light up in order: 1, 2, 3. Wrong order doesn\'t count!',
+  rows:[
+    '..3..../',
+    '........',
+    '.......2',
+    '........',
+    '.......1',
+    '........',
+    '..@.....',
+    '>......M'],
+  solution:[{a:'rot',x:7,y:7},{a:'rot',x:7,y:0}] },
+{ name:'钉死的镜子', nameEn:'The Fixed Mirror', par:3,
+  line:'左下角那面镜子是钉死的，转不动也推不动……只能推别的镜子啦。',
+  lineEn:'The mirror in the bottom-left is bolted down — it won\'t turn or move… I\'ll have to push the others instead.',
+  rows:[
+    'v......*',
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '....@...',
+    'F..*.M..'],
+  solution:[{a:'push',x:5,y:7,dir:'E'},{a:'push',x:6,y:7,dir:'E'},{a:'rot',x:7,y:7}] },
+{ name:'红蓝双线', nameEn:'Red & Blue Lines', par:3,
+  line:'红光配红水晶，蓝光配蓝水晶，分光镜正好分两路！',
+  lineEn:'Red light for the red crystal, blue for blue — the splitter makes two paths!',
+  rows:[
+    'B./...R.',
+    '........',
+    '..b...r.',
+    '........',
+    '>.X...M.',
+    '........',
+    '..@.....',
+    '........'],
+  solution:[{a:'rot',x:2,y:4},{a:'rot',x:6,y:4},{a:'rot',x:2,y:0}] },
+{ name:'工坊深处', nameEn:'Deep in the Workshop', par:4,
+  line:'就快到工坊核心了！顺序水晶、单行道、分光镜……全都要用上！',
+  lineEn:'Almost at the workshop core! Ordered crystals, one-way gates, splitters… we\'ll need everything!',
+  rows:[
+    '#X...2../',
+    '.........',
+    '....#....',
+    '....#....',
+    '.3..#...1',
+    '....#....',
+    '....#...n',
+    '.........',
+    '>@.....M.'],
+  solution:[{a:'push',x:7,y:8,dir:'E'},{a:'rot',x:8,y:8},{a:'rot',x:8,y:0},{a:'rot',x:1,y:0}] },
+{ name:'星光核心', nameEn:'The Starlight Core', par:3,
+  line:'最后一步！点亮黄色的核心水晶，让整个星光工坊重新亮起来！',
+  lineEn:'One last step! Light the yellow core crystal and bring the whole Starlight Workshop back to life!',
+  rows:[
+    '>.......F',
+    '.........',
+    '2.......s',
+    '.........',
+    '....Y.y.X',
+    '/........',
+    '..####..*',
+    '....@....',
+    '........1'],
+  solution:[{a:'push',x:0,y:5,dir:'N'},{a:'rot',x:0,y:4},{a:'rot',x:8,y:4}] }
+];
+const CLEAR_LINES = ['亮啦亮啦！又一间工坊亮起来了！','光匠出马，一个顶俩！','嘿嘿，镜子转对了，光就听话啦！','星光工坊又亮了一角！','就是这样，继续前进！'];
+const CLEAR_LINES_EN = ["It's lit, it's lit! Another room of the workshop is glowing!","Lumi on the job — twice as good!","Hehe, turn the mirror right and the light obeys!","Another corner of the Starlight Workshop is bright again!","That's it — keep going!"];
+const FAIL_LINE = '哎呀，步数用完啦……没关系，再试一次！';
+const FAIL_LINE_EN = 'Oops, out of moves… No worries, try again!';
+const OVER_LINE = '工坊又暗下去了……别灰心，我们重头再来！';
+const OVER_LINE_EN = "The workshop went dark again… Don't give up — let's start over!";
+const WIN_LINE = '核心点亮啦！星光工坊全部亮起来了，光匠你太棒啦！';
+const WIN_LINE_EN = 'The core is lit! The whole Starlight Workshop is glowing again — great job, Lumi!';
+function clearLines(){ return LANG==='en' ? CLEAR_LINES_EN : CLEAR_LINES; }
+function failLine(){ return LANG==='en' ? FAIL_LINE_EN : FAIL_LINE; }
+function overLine(){ return LANG==='en' ? OVER_LINE_EN : OVER_LINE; }
+function winLine(){ return LANG==='en' ? WIN_LINE_EN : WIN_LINE; }
+
+/* ================= 游戏状态 ================= */
+const G = {
+  screen:'start',           // start | intro | play | clear | over
+  levelIdx:0, score:0, lives:3, streak:0,
+  grid:null, W:0, H:0, par:0, moveLimit:0, moves:0,
+  char:{x:0,y:0,px:0,py:0,dir:'S',walk:0,moving:false,path:[],mood:'normal',celebrate:0},
+  latched:new Set(), litNow:new Set(), segments:[],
+  particles:[], floaters:[], startTime:0, elapsed:0, levelTime:0,
+  cursor:{x:0,y:0}, testMode:false, won:false, msgTimer:0, prevLitCount:0,
+  high: parseInt(localStorage.getItem('mirrorLightHigh')||'0',10)
+};
+
+function parseLevel(idx){
+  const L = LEVELS[idx];
+  const H = L.rows.length, W = L.rows[0].length;
+  const grid = [];
+  let cx=0, cy=0;
+  for(let y=0;y<H;y++){
+    const row=[];
+    for(let x=0;x<W;x++){
+      const ch = L.rows[y][x] || '.';
+      let c = {type:'empty'};
+      if(ch==='#') c={type:'wall'};
+      else if(ch==='>') c={type:'emitter',dir:'E',color:'W'};
+      else if(ch==='<') c={type:'emitter',dir:'W',color:'W'};
+      else if(ch==='^') c={type:'emitter',dir:'N',color:'W'};
+      else if(ch==='v') c={type:'emitter',dir:'S',color:'W'};
+      else if(ch==='/') c={type:'mirror',orient:'/',fixed:false};
+      else if(ch==='\\') c={type:'mirror',orient:'\\',fixed:false};
+      else if(ch==='M') c={type:'mirror',orient:'\\',fixed:false};
+      else if(ch==='f') c={type:'mirror',orient:'/',fixed:true};
+      else if(ch==='F') c={type:'mirror',orient:'\\',fixed:true};
+      else if(ch==='x') c={type:'splitter',orient:'/',fixed:false};
+      else if(ch==='X') c={type:'splitter',orient:'\\',fixed:false};
+      else if(ch==='*') c={type:'crystal',color:'W',order:0};
+      else if('RGBY'.includes(ch)) c={type:'crystal',color:ch,order:0};
+      else if('rgby'.includes(ch)) c={type:'changer',color:ch.toUpperCase()};
+      else if(ch==='e') c={type:'gate',dir:'E'};
+      else if(ch==='w') c={type:'gate',dir:'W'};
+      else if(ch==='n') c={type:'gate',dir:'N'};
+      else if(ch==='s') c={type:'gate',dir:'S'};
+      else if(ch>='1'&&ch<='9') c={type:'crystal',color:'W',order:parseInt(ch,10)};
+      else if(ch==='@'){ cx=x; cy=y; }
+      row.push(c);
+    }
+    grid.push(row);
+  }
+  return {grid,W,H,cx,cy};
+}
+
+function loadLevel(idx){
+  const p = parseLevel(idx);
+  G.grid=p.grid; G.W=p.W; G.H=p.H;
+  G.par = LEVELS[idx].par; G.moveLimit = G.par + 8;
+  G.moves=0; G.latched=new Set(); G.won=false; G.prevLitCount=0;
+  G.char.x=p.cx; G.char.y=p.cy; G.char.px=p.cx; G.char.py=p.cy;
+  G.char.path=[]; G.char.moving=false; G.char.dir='S'; G.char.mood='normal'; G.char.celebrate=0;
+  G.cursor={x:p.cx,y:p.cy};
+  G.levelTime=0; G.startTime=performance.now();
+  G.particles=[]; G.floaters=[];
+  retrace();
+  updateHUD();
+}
+
+/* ================= 激光追踪 ================= */
+function crystalAccepts(cell,color){ return cell.color==='W' || cell.color===color; }
+function traceBeams(){
+  const {grid,W,H} = G;
+  const segments=[], lit=new Set(), visited=new Set(), queue=[];
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const c=grid[y][x];
+    if(c.type==='emitter') queue.push({x,y,dir:c.dir,color:c.color||'W'});
+  }
+  while(queue.length){
+    let b=queue.shift();
+    let {x,y,dir,color}=b;
+    while(true){
+      const key=x+','+y+','+dir+','+color;
+      if(visited.has(key)) break;
+      visited.add(key);
+      const [dx,dy]=DIRS[dir];
+      const nx=x+dx, ny=y+dy;
+      if(nx<0||ny<0||nx>=W||ny>=H){
+        segments.push({x1:x,y1:y,x2:x+dx*0.5,y2:y+dy*0.5,color});
+        break;
+      }
+      const cell=grid[ny][nx];
+      if(cell.type==='wall'||cell.type==='emitter'){
+        segments.push({x1:x,y1:y,x2:x+dx*0.5,y2:y+dy*0.5,color});
+        break;
+      }
+      segments.push({x1:x,y1:y,x2:nx,y2:ny,color});
+      if(cell.type==='mirror'){ dir=REFLECT[cell.orient][dir]; x=nx; y=ny; continue; }
+      if(cell.type==='splitter'){
+        queue.push({x:nx,y:ny,dir:REFLECT[cell.orient][dir],color});
+        x=nx; y=ny; continue;
+      }
+      if(cell.type==='changer'){ color=cell.color; x=nx; y=ny; continue; }
+      if(cell.type==='gate'){ if(cell.dir!==dir) break; x=nx; y=ny; continue; }
+      if(cell.type==='crystal'){ if(crystalAccepts(cell,color)) lit.add(nx+','+ny); x=nx; y=ny; continue; }
+      x=nx; y=ny;
+    }
+  }
+  return {segments,lit};
+}
+
+function retrace(){
+  const r = traceBeams();
+  G.segments = r.segments; G.litNow = r.lit;
+  // 顺序水晶锁定
+  let changed=true;
+  while(changed){
+    changed=false;
+    for(let y=0;y<G.H;y++) for(let x=0;x<G.W;x++){
+      const c=G.grid[y][x], k=x+','+y;
+      if(c.type==='crystal' && c.order>0 && !G.latched.has(k) && r.lit.has(k)){
+        let ok=true;
+        for(let yy=0;yy<G.H&&ok;yy++) for(let xx=0;xx<G.W;xx++){
+          const cc=G.grid[yy][xx];
+          if(cc.type==='crystal' && cc.order>0 && cc.order<c.order && !G.latched.has(xx+','+yy)) ok=false;
+        }
+        if(ok){ G.latched.add(k); changed=true; spawnBurst(x,y,COLORS.W); }
+      }
+    }
+  }
+  // 新点亮的水晶粒子+音效
+  const total = countLit();
+  if(total>G.prevLitCount && G.screen==='play'){
+    AudioSys.lit(total);
+    for(const k of r.lit){
+      const [x,y]=k.split(',').map(Number);
+      if(!G._litSeen || !G._litSeen.has(k)) spawnBurst(x,y,COLORS[G.grid[y][x].color]||'#fff');
+    }
+  }
+  G._litSeen = new Set(r.lit);
+  G.prevLitCount = total;
+}
+function countLit(){
+  let n=0;
+  for(let y=0;y<G.H;y++) for(let x=0;x<G.W;x++){
+    const c=G.grid[y][x], k=x+','+y;
+    if(c.type==='crystal' && (c.order>0 ? G.latched.has(k) : G.litNow.has(k))) n++;
+  }
+  return n;
+}
+function totalCrystals(){
+  let n=0;
+  for(let y=0;y<G.H;y++) for(let x=0;x<G.W;x++) if(G.grid[y][x].type==='crystal') n++;
+  return n;
+}
+function checkWin(){ return totalCrystals()>0 && countLit()===totalCrystals(); }
+
+/* ================= 角色移动与寻路 ================= */
+function walkable(x,y){
+  if(x<0||y<0||x>=G.W||y>=G.H) return false;
+  const t=G.grid[y][x].type;
+  return t==='empty'||t==='changer'||t==='gate';
+}
+function findPath(sx,sy,tx,ty){
+  if(sx===tx&&sy===ty) return [];
+  const prev=new Map(), q=[[sx,sy]], seen=new Set([sx+','+sy]);
+  while(q.length){
+    const [x,y]=q.shift();
+    for(const d of DIR_LIST){
+      const nx=x+DIRS[d][0], ny=y+DIRS[d][1], k=nx+','+ny;
+      if(seen.has(k)||!walkable(nx,ny)) continue;
+      seen.add(k); prev.set(k,[x,y]);
+      if(nx===tx&&ny===ty){
+        const path=[]; let cur=[nx,ny];
+        while(cur){ path.unshift(cur); cur=prev.get(cur[0]+','+cur[1]); }
+        path.shift(); return path;
+      }
+      q.push([nx,ny]);
+    }
+  }
+  return null;
+}
+function walkTo(tx,ty){
+  const p=findPath(G.char.x,G.char.y,tx,ty);
+  if(p===null){ AudioSys.bump(); showToast(t('toastBlocked')); return false; }
+  G.char.path=p;
+  if(G.testMode) finishPath();
+  return true;
+}
+function finishPath(){
+  while(G.char.path.length){
+    const [nx,ny]=G.char.path.shift();
+    G.char.dir = nx>G.char.x?'E':nx<G.char.x?'W':ny>G.char.y?'S':'N';
+    G.char.x=nx; G.char.y=ny;
+  }
+  G.char.px=G.char.x; G.char.py=G.char.y; G.char.moving=false;
+}
+function stepChar(dir){
+  const [dx,dy]=DIRS[dir];
+  const nx=G.char.x+dx, ny=G.char.y+dy;
+  G.char.dir=dir; G.char.path=[];
+  if(nx<0||ny<0||nx>=G.W||ny>=G.H){ AudioSys.bump(); return; }
+  const cell=G.grid[ny][nx];
+  if((cell.type==='mirror'||cell.type==='splitter') && !cell.fixed){
+    // 推动
+    const bx=nx+dx, by=ny+dy;
+    if(bx>=0&&by>=0&&bx<G.W&&by<G.H && G.grid[by][bx].type==='empty' && !(bx===G.char.x&&by===G.char.y)){
+      G.grid[by][bx]=cell; G.grid[ny][nx]={type:'empty'};
+      G.char.x=nx; G.char.y=ny;
+      AudioSys.push(); addMove();
+      if(G.testMode){ G.char.px=G.char.x; G.char.py=G.char.y; }
+    } else AudioSys.bump();
+    return;
+  }
+  if(walkable(nx,ny)){
+    G.char.x=nx; G.char.y=ny; AudioSys.step();
+    if(G.testMode){ G.char.px=G.char.x; G.char.py=G.char.y; }
+  } else AudioSys.bump();
+}
+function adjacentMirrors(){
+  const res=[];
+  for(const d of DIR_LIST){
+    const nx=G.char.x+DIRS[d][0], ny=G.char.y+DIRS[d][1];
+    if(nx<0||ny<0||nx>=G.W||ny>=G.H) continue;
+    const c=G.grid[ny][nx];
+    if((c.type==='mirror'||c.type==='splitter') && !c.fixed) res.push({x:nx,y:ny,dir:d,cell:c});
+  }
+  return res;
+}
+function rotateAt(x,y){
+  const c=G.grid[y][x];
+  if(!c || (c.type!=='mirror'&&c.type!=='splitter') || c.fixed) return false;
+  c.orient = c.orient==='/' ? '\\' : '/';
+  AudioSys.rotate(); addMove();
+  return true;
+}
+function rotateAdjacent(){
+  const adj=adjacentMirrors();
+  if(!adj.length){ AudioSys.bump(); showToast(t('toastNoMirror')); return false; }
+  const facing = adj.find(a=>a.dir===G.char.dir) || adj[0];
+  return rotateAt(facing.x,facing.y);
+}
+function addMove(){
+  G.moves++;
+  retrace();
+  updateHUD();
+  if(G.won) return;
+  if(checkWin()){ onClear(); return; }
+  if(G.moves>G.moveLimit) onFail();
+}
+
+/* ================= 计分与流程 ================= */
+function onClear(){
+  G.won=true; G.char.celebrate=999; G.char.mood='happy';
+  const sec=Math.floor(G.levelTime);
+  const base=500;
+  const moveBonus=Math.max(0,(G.par*2-G.moves))*25 + (G.moves<=G.par?200:0);
+  const timeBonus=Math.max(0,240-sec)*2;
+  const streakBonus=G.streak*50;
+  const total=base+moveBonus+timeBonus+streakBonus;
+  G.score+=total; G.streak++;
+  AudioSys.clear();
+  for(let i=0;i<40;i++) spawnSparkle();
+  const last = G.levelIdx===LEVELS.length-1;
+  G.lastClear = {base, moveBonus, moves:G.moves, par:G.par, timeBonus, sec, streakBonus, total, last};
+  $('clearLine').textContent = last ? winLine() : clearLines()[G.levelIdx%clearLines().length];
+  $('clearDetail').innerHTML = t('clearDetail', base, moveBonus, G.moves, G.par, timeBonus, sec, streakBonus, total, G.score);
+  $('btnNext').textContent = last ? t('finish') : t('next');
+  setTimeout(()=>{ if(G.screen==='play'){ show('scrClear'); G.screen='clear'; } }, G.testMode?10:900);
+  saveHigh();
+}
+function onFail(){
+  G.lives--; G.streak=0; G.char.mood='sad';
+  AudioSys.fail();
+  saveHigh();
+  if(G.lives<=0){
+    G.overKind='lose';
+    $('overTitle').textContent=t('overLose');
+    $('overLine').textContent=overLine();
+    $('overScore').textContent=G.score;
+    $('overDetail').innerHTML=t('overDetailLose', G.levelIdx+1, G.high);
+    G.screen='over'; show('scrOver');
+  } else {
+    showToast(failLine()+t('livesLeft', G.lives));
+    const idx=G.levelIdx;
+    setTimeout(()=>{ if(G.screen==='play') loadLevel(idx); }, G.testMode?10:700);
+  }
+  updateHUD();
+}
+function saveHigh(){
+  if(G.score>G.high){ G.high=G.score; localStorage.setItem('mirrorLightHigh',String(G.high)); }
+}
+function showToast(msg){
+  const t=$('toast'); t.textContent=msg; t.style.opacity=1;
+  clearTimeout(G.msgTimer); G.msgTimer=setTimeout(()=>t.style.opacity=0,2200);
+}
+function showBubble(msg){
+  $('bubbleText').textContent=msg; $('bubble').classList.remove('hidden');
+  clearTimeout(G.bubbleTimer); G.bubbleTimer=setTimeout(()=>$('bubble').classList.add('hidden'),4200);
+}
+function updateHUD(){
+  $('hScore').textContent=G.score;
+  $('hLevel').textContent=(G.levelIdx+1)+' / '+LEVELS.length;
+  const mv=$('hMoves'); mv.textContent=G.moves+' / '+G.moveLimit;
+  mv.className = G.moves>G.moveLimit-3 ? 'warn' : '';
+  $('hPar').textContent=t('par', G.par);
+  $('hLives').textContent='♥'.repeat(Math.max(0,G.lives))+'♡'.repeat(Math.max(0,3-G.lives));
+  $('startHigh').textContent=G.high;
+}
+function show(id){
+  for(const s of ['scrStart','scrIntro','scrClear','scrOver']) $(s).classList.add('hidden');
+  if(id) $(id).classList.remove('hidden');
+}
+function startRun(){
+  G.score=0; G.lives=3; G.streak=0; G.levelIdx=0;
+  showIntro(0);
+}
+function showIntro(idx){
+  G.levelIdx=idx; loadLevel(idx);
+  $('introTitle').textContent=t('introTitle', idx+1, lvlName(LEVELS[idx]));
+  $('introLine').textContent='「'+lvlLine(LEVELS[idx])+'」';
+  $('introInfo').innerHTML=t('introInfo', totalCrystals(), G.par, G.moveLimit);
+  G.screen='intro'; show('scrIntro');
+}
+
+/* ================= 渲染 ================= */
+const canvas=$('game'), ctx=canvas.getContext('2d');
+let stars=[];
+for(let i=0;i<90;i++) stars.push({x:Math.random(),y:Math.random(),r:Math.random()*1.4+0.4,p:Math.random()*6.28});
+let board={ox:0,oy:0,cell:50};
+function layout(){
+  const maxW=canvas.width-40, maxH=canvas.height-30;
+  const cell=Math.min(maxW/G.W, maxH/G.H);
+  board.cell=cell;
+  board.ox=(canvas.width-cell*G.W)/2;
+  board.oy=(canvas.height-cell*G.H)/2;
+}
+function cellCenter(x,y){ return [board.ox+(x+0.5)*board.cell, board.oy+(y+0.5)*board.cell]; }
+
+function spawnBurst(x,y,color){
+  const [cx,cy]=cellCenter(x,y);
+  for(let i=0;i<14;i++){
+    const a=Math.random()*6.28, sp=0.6+Math.random()*2.2;
+    G.particles.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-0.6,life:1,color,r:2+Math.random()*2.5});
+  }
+}
+function spawnSparkle(){
+  const [cx,cy]=cellCenter(G.char.x,G.char.y);
+  G.particles.push({x:cx+(Math.random()-0.5)*60,y:cy-10,vx:(Math.random()-0.5)*1.5,vy:-1-Math.random()*1.5,life:1,color:'#ffd98a',r:2+Math.random()*2});
+}
+
+function drawBoard(t){
+  const {cell,ox,oy}=board;
+  // 背景
+  const bg=ctx.createRadialGradient(500,300,80,500,310,640);
+  bg.addColorStop(0,'#0a1030'); bg.addColorStop(0.6,'#060818'); bg.addColorStop(1,'#03030c');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,canvas.width,canvas.height);
+  for(const s of stars){
+    ctx.globalAlpha=0.35+0.3*Math.sin(t*0.001+s.p);
+    ctx.fillStyle='#bcd9ff';
+    ctx.beginPath(); ctx.arc(s.x*canvas.width,s.y*canvas.height,s.r,0,6.29); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  // 格子底
+  for(let y=0;y<G.H;y++) for(let x=0;x<G.W;x++){
+    const px=ox+x*cell, py=oy+y*cell;
+    ctx.fillStyle=(x+y)%2? 'rgba(24,36,78,0.55)':'rgba(16,24,58,0.55)';
+    roundRect(px+1.5,py+1.5,cell-3,cell-3,7); ctx.fill();
+    ctx.strokeStyle='rgba(90,160,255,0.12)'; ctx.lineWidth=1; ctx.stroke();
+  }
+  // 键盘光标
+  if(G.screen==='play'){
+    const [cx,cy]=cellCenter(G.cursor.x,G.cursor.y);
+    ctx.strokeStyle='rgba(255,220,130,0.5)'; ctx.lineWidth=2;
+    roundRect(cx-cell/2+3,cy-cell/2+3,cell-6,cell-6,8); ctx.stroke();
+  }
+  // 激光束（先画在物件下层辉光，再画核心）
+  drawBeams(t,false);
+  // 物件
+  for(let y=0;y<G.H;y++) for(let x=0;x<G.W;x++) drawCell(x,y,t);
+  drawBeams(t,true);
+  // 角色
+  drawFoxAt(t);
+  // 粒子
+  for(const p of G.particles){
+    ctx.globalAlpha=Math.max(0,p.life);
+    ctx.fillStyle=p.color;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,6.29); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+}
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function drawBeams(t,core){
+  ctx.lineCap='round';
+  for(const s of G.segments){
+    const [x1,y1]=cellCenter(s.x1,s.y1), [x2,y2]=cellCenter(s.x2,s.y2);
+    const col=COLORS[s.color]||'#fff';
+    if(!core){
+      ctx.strokeStyle=col; ctx.globalAlpha=0.22; ctx.lineWidth=board.cell*0.34;
+      ctx.shadowColor=col; ctx.shadowBlur=18;
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+      ctx.shadowBlur=0; ctx.globalAlpha=1;
+    } else {
+      ctx.strokeStyle=col; ctx.lineWidth=3.4;
+      ctx.setLineDash([10,7]); ctx.lineDashOffset=-t*0.06;
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle='rgba(255,255,255,0.85)'; ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+    }
+  }
+}
+function drawCell(x,y,t){
+  const c=G.grid[y][x], [cx,cy]=cellCenter(x,y), s=board.cell;
+  const k=x+','+y;
+  if(c.type==='wall'){
+    const g=ctx.createLinearGradient(cx-s/2,cy-s/2,cx+s/2,cy+s/2);
+    g.addColorStop(0,'#2b3a6e'); g.addColorStop(1,'#141f45');
+    ctx.fillStyle=g; roundRect(cx-s/2+3,cy-s/2+3,s-6,s-6,6); ctx.fill();
+    ctx.strokeStyle='rgba(140,190,255,0.5)'; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.fillStyle='rgba(160,205,255,0.25)';
+    ctx.fillRect(cx-s/2+8,cy-s/2+8,s-16,3);
+  }
+  else if(c.type==='emitter'){
+    ctx.fillStyle='#1c2c5e'; roundRect(cx-s*0.36,cy-s*0.36,s*0.72,s*0.72,8); ctx.fill();
+    ctx.strokeStyle='#6fc4ff'; ctx.lineWidth=2; ctx.stroke();
+    const [dx,dy]=DIRS[c.dir];
+    ctx.fillStyle='#dff6ff'; ctx.shadowColor='#9fdcff'; ctx.shadowBlur=14;
+    ctx.beginPath(); ctx.arc(cx+dx*s*0.14,cy+dy*s*0.14,s*0.13,0,6.29); ctx.fill();
+    ctx.shadowBlur=0;
+    ctx.fillStyle='#6fc4ff';
+    ctx.beginPath();
+    ctx.moveTo(cx+dx*s*0.42,cy+dy*s*0.42);
+    ctx.lineTo(cx+dx*s*0.24-dy*s*0.11,cy+dy*s*0.24+dx*s*0.11);
+    ctx.lineTo(cx+dx*s*0.24+dy*s*0.11,cy+dy*s*0.24-dx*s*0.11);
+    ctx.closePath(); ctx.fill();
+  }
+  else if(c.type==='mirror'||c.type==='splitter'){
+    const half=s*0.34;
+    // 底座
+    ctx.fillStyle=c.fixed? '#6e5320':'#233a75';
+    ctx.beginPath(); ctx.ellipse(cx,cy+s*0.3,s*0.2,s*0.07,0,0,6.29); ctx.fill();
+    if(c.type==='splitter'){
+      // 棱镜三角
+      ctx.fillStyle='rgba(150,220,255,0.35)';
+      ctx.strokeStyle='#9fdcff'; ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.moveTo(cx,cy-half); ctx.lineTo(cx+half*0.9,cy+half*0.7); ctx.lineTo(cx-half*0.9,cy+half*0.7);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    // 镜面
+    const a = c.orient==='/' ? [-half,half,half,-half] : [-half,-half,half,half];
+    ctx.strokeStyle=c.fixed? '#ffd98a':'#cfeaff'; ctx.lineWidth=5; ctx.lineCap='round';
+    ctx.shadowColor=c.fixed? '#ffc44d':'#7ee2ff'; ctx.shadowBlur=10;
+    ctx.beginPath(); ctx.moveTo(cx+a[0],cy+a[1]); ctx.lineTo(cx+a[2],cy+a[3]); ctx.stroke();
+    ctx.shadowBlur=0;
+    ctx.strokeStyle='rgba(255,255,255,0.9)'; ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.moveTo(cx+a[0],cy+a[1]); ctx.lineTo(cx+a[2],cy+a[3]); ctx.stroke();
+    if(c.fixed){
+      ctx.fillStyle='#ffd98a'; ctx.font=`bold ${Math.round(s*0.22)}px sans-serif`;
+      ctx.textAlign='center'; ctx.fillText('⚓',cx,cy+s*0.46);
+    }
+  }
+  else if(c.type==='crystal'){
+    const lit = c.order>0 ? G.latched.has(k) : G.litNow.has(k);
+    const col=COLORS[c.color]||'#fff';
+    const r=s*0.26*(1+(lit?0.08*Math.sin(t*0.006+x):0));
+    if(lit){ ctx.shadowColor=col; ctx.shadowBlur=22; }
+    ctx.fillStyle=lit? col : 'rgba(120,140,180,0.35)';
+    ctx.strokeStyle=lit? '#ffffff' : 'rgba(170,200,240,0.7)'; ctx.lineWidth=1.6;
+    ctx.beginPath();
+    ctx.moveTo(cx,cy-r); ctx.lineTo(cx+r*0.72,cy); ctx.lineTo(cx,cy+r); ctx.lineTo(cx-r*0.72,cy);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.shadowBlur=0;
+    ctx.fillStyle='rgba(255,255,255,0.75)';
+    ctx.beginPath(); ctx.moveTo(cx,cy-r*0.55); ctx.lineTo(cx+r*0.3,cy-r*0.05); ctx.lineTo(cx,cy+r*0.2); ctx.lineTo(cx-r*0.3,cy-r*0.05); ctx.closePath(); ctx.fill();
+    if(c.order>0){
+      ctx.fillStyle=lit? '#0a1030':'#ffe9c4';
+      ctx.font=`bold ${Math.round(s*0.3)}px sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(String(c.order),cx,cy+1); ctx.textBaseline='alphabetic';
+    }
+    if(!lit && c.color!=='W'){
+      ctx.fillStyle=col; ctx.font=`bold ${Math.round(s*0.2)}px sans-serif`; ctx.textAlign='center';
+      ctx.fillText(colorName(c.color),cx,cy+s*0.44);
+    }
+  }
+  else if(c.type==='changer'){
+    const col=COLORS[c.color];
+    ctx.strokeStyle=col; ctx.lineWidth=3; ctx.shadowColor=col; ctx.shadowBlur=10;
+    ctx.beginPath(); ctx.arc(cx,cy,s*0.24,0,6.29); ctx.stroke();
+    ctx.shadowBlur=0;
+    ctx.fillStyle=col; ctx.beginPath(); ctx.arc(cx,cy,s*0.09,0,6.29); ctx.fill();
+    ctx.font=`bold ${Math.round(s*0.18)}px sans-serif`; ctx.textAlign='center';
+    ctx.fillText(colorName(c.color),cx,cy+s*0.44);
+  }
+  else if(c.type==='gate'){
+    const [dx,dy]=DIRS[c.dir];
+    ctx.strokeStyle='rgba(140,255,190,0.85)'; ctx.lineWidth=2.4; ctx.lineCap='round';
+    for(let i=-1;i<=1;i++){
+      const ox=cx+dx*i*s*0.16, oy=cy+dy*i*s*0.16;
+      ctx.beginPath();
+      ctx.moveTo(ox-dx*s*0.08-dy*s*0.13, oy-dy*s*0.08+dx*s*0.13);
+      ctx.lineTo(ox+dx*s*0.08, oy+dy*s*0.08);
+      ctx.lineTo(ox-dx*s*0.08+dy*s*0.13, oy-dy*s*0.08-dx*s*0.13);
+      ctx.stroke();
+    }
+  }
+}
+
+/* ================= 光匠小狐狸（程序绘制） ================= */
+function drawFox(c2,cx,cy,size,opt){
+  const dir=opt.dir||'S', mood=opt.mood||'normal', wp=opt.walkPhase||0, cel=opt.celebrate||0;
+  const flip = dir==='W' ? -1 : 1;
+  const bob = opt.walking ? Math.abs(Math.sin(wp))*size*0.06 : Math.sin((opt.t||0)*0.002)*size*0.015;
+  const jump = cel>0 ? Math.abs(Math.sin(cel*0.012))*size*0.22 : 0;
+  const baseY = cy - bob - jump;
+  const u = size/60;
+  c2.save(); c2.translate(cx,baseY); c2.scale(flip,1);
+  // 影子
+  c2.fillStyle='rgba(0,0,0,0.35)';
+  c2.beginPath(); c2.ellipse(0,size*0.42,size*0.3,size*0.08,0,0,6.29); c2.fill();
+  // 尾巴（身后）
+  const wag = Math.sin(wp*1.2+(opt.t||0)*0.003)*0.12;
+  c2.save(); c2.translate(-size*0.26,size*0.18); c2.rotate(-0.5+wag);
+  c2.fillStyle='#f08c3a';
+  c2.beginPath(); c2.ellipse(0,size*0.1,size*0.13,size*0.3,0.4,0,6.29); c2.fill();
+  c2.fillStyle='#fff3e2';
+  c2.beginPath(); c2.ellipse(size*0.05,size*0.3,size*0.1,size*0.13,0.4,0,6.29); c2.fill();
+  c2.restore();
+  // 腿
+  const legSwing = opt.walking ? Math.sin(wp)*size*0.07 : 0;
+  c2.fillStyle='#8a4b1d';
+  roundRect2(c2,-size*0.16+legSwing,size*0.3,size*0.11,size*0.15,3*u); c2.fill();
+  roundRect2(c2,size*0.06-legSwing,size*0.3,size*0.11,size*0.15,3*u); c2.fill();
+  // 身体
+  c2.fillStyle='#f59a44';
+  c2.beginPath(); c2.ellipse(0,size*0.14,size*0.27,size*0.24,0,0,6.29); c2.fill();
+  c2.fillStyle='#ffe8cf';
+  c2.beginPath(); c2.ellipse(size*0.03,size*0.2,size*0.15,size*0.15,0,0,6.29); c2.fill();
+  // 手臂
+  c2.strokeStyle='#e07f2e'; c2.lineWidth=size*0.09; c2.lineCap='round';
+  if(cel>0){
+    c2.beginPath(); c2.moveTo(-size*0.2,size*0.08); c2.lineTo(-size*0.36,-size*0.22); c2.stroke();
+    c2.beginPath(); c2.moveTo(size*0.2,size*0.08); c2.lineTo(size*0.36,-size*0.22); c2.stroke();
+  } else {
+    c2.beginPath(); c2.moveTo(-size*0.22,size*0.1); c2.lineTo(-size*0.3,size*0.26); c2.stroke();
+    c2.beginPath(); c2.moveTo(size*0.22,size*0.1); c2.lineTo(size*0.3,size*0.26); c2.stroke();
+  }
+  // 围巾
+  c2.fillStyle='#2ec4b6';
+  roundRect2(c2,-size*0.2,-size*0.06,size*0.4,size*0.1,4*u); c2.fill();
+  c2.beginPath(); c2.moveTo(size*0.12,size*0.02); c2.lineTo(size*0.2,size*0.2); c2.lineTo(size*0.08,size*0.2); c2.closePath(); c2.fill();
+  // 头
+  const hy=-size*0.24;
+  // 耳朵
+  c2.fillStyle='#f59a44';
+  tri(c2,-size*0.22,hy-size*0.08,-size*0.13,hy-size*0.3,-size*0.04,hy-size*0.1);
+  tri(c2,size*0.04,hy-size*0.1,size*0.13,hy-size*0.3,size*0.22,hy-size*0.08);
+  c2.fillStyle='#5b3a22';
+  tri(c2,-size*0.17,hy-size*0.13,-size*0.13,hy-size*0.26,-size*0.09,hy-size*0.14);
+  tri(c2,size*0.09,hy-size*0.14,size*0.13,hy-size*0.26,size*0.17,hy-size*0.13);
+  c2.fillStyle='#f59a44';
+  c2.beginPath(); c2.arc(0,hy,size*0.24,0,6.29); c2.fill();
+  if(dir!=='N'){
+    // 脸颊白毛+口鼻
+    c2.fillStyle='#fff3e2';
+    c2.beginPath(); c2.ellipse(0,hy+size*0.1,size*0.17,size*0.11,0,0,6.29); c2.fill();
+    c2.fillStyle='#3a2415';
+    c2.beginPath(); c2.ellipse(0,hy+size*0.05,size*0.045,size*0.032,0,0,6.29); c2.fill();
+    // 眼睛
+    const blink = ((opt.t||0)%3400)<130;
+    c2.strokeStyle='#3a2415'; c2.fillStyle='#3a2415'; c2.lineWidth=2*u; c2.lineCap='round';
+    for(const ex of [-size*0.1,size*0.1]){
+      if(mood==='happy'||cel>0){
+        c2.beginPath(); c2.arc(ex,hy+size*0.01,size*0.045,3.4,6.0); c2.stroke();
+      } else if(blink){
+        c2.beginPath(); c2.moveTo(ex-size*0.04,hy); c2.lineTo(ex+size*0.04,hy); c2.stroke();
+      } else if(mood==='sad'){
+        c2.beginPath(); c2.arc(ex,hy+size*0.03,size*0.04,0.4,2.7); c2.stroke();
+      } else {
+        c2.beginPath(); c2.arc(ex,hy,size*0.035,0,6.29); c2.fill();
+        c2.fillStyle='#fff'; c2.beginPath(); c2.arc(ex+size*0.012,hy-size*0.012,size*0.012,0,6.29); c2.fill();
+        c2.fillStyle='#3a2415';
+      }
+    }
+    // 腮红
+    c2.fillStyle='rgba(255,140,150,0.55)';
+    c2.beginPath(); c2.ellipse(-size*0.16,hy+size*0.07,size*0.045,size*0.028,0,0,6.29); c2.fill();
+    c2.beginPath(); c2.ellipse(size*0.16,hy+size*0.07,size*0.045,size*0.028,0,0,6.29); c2.fill();
+    // 嘴
+    c2.strokeStyle='#3a2415'; c2.lineWidth=1.6*u;
+    c2.beginPath();
+    if(mood==='sad') c2.arc(0,hy+size*0.16,size*0.04,3.6,5.8);
+    else c2.arc(0,hy+size*0.09,size*0.045,0.3,2.8);
+    c2.stroke();
+  }
+  // 小提灯（手边）
+  const lx=size*0.34, ly=size*0.3;
+  const lg=c2.createRadialGradient(lx,ly,2,lx,ly,size*0.3);
+  lg.addColorStop(0,'rgba(255,220,130,0.55)'); lg.addColorStop(1,'rgba(255,220,130,0)');
+  c2.fillStyle=lg; c2.beginPath(); c2.arc(lx,ly,size*0.3,0,6.29); c2.fill();
+  c2.fillStyle='#ffd98a'; roundRect2(c2,lx-size*0.05,ly-size*0.07,size*0.1,size*0.13,3*u); c2.fill();
+  c2.strokeStyle='#8a5a12'; c2.lineWidth=1.5*u; roundRect2(c2,lx-size*0.05,ly-size*0.07,size*0.1,size*0.13,3*u); c2.stroke();
+  c2.restore();
+}
+function roundRect2(c2,x,y,w,h,r){
+  c2.beginPath(); c2.moveTo(x+r,y); c2.arcTo(x+w,y,x+w,y+h,r); c2.arcTo(x+w,y+h,x,y+h,r);
+  c2.arcTo(x,y+h,x,y,r); c2.arcTo(x,y,x+w,y,r); c2.closePath();
+}
+function tri(c2,x1,y1,x2,y2,x3,y3){ c2.beginPath(); c2.moveTo(x1,y1); c2.lineTo(x2,y2); c2.lineTo(x3,y3); c2.closePath(); c2.fill(); }
+
+function drawFoxAt(t){
+  const ch=G.char;
+  const cx=board.ox+(ch.px+0.5)*board.cell, cy=board.oy+(ch.py+0.5)*board.cell;
+  // 提灯光晕
+  const g=ctx.createRadialGradient(cx,cy,4,cx,cy,board.cell*1.7);
+  g.addColorStop(0,'rgba(255,214,120,0.16)'); g.addColorStop(1,'rgba(255,214,120,0)');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,board.cell*1.7,0,6.29); ctx.fill();
+  drawFox(ctx,cx,cy,board.cell*0.92,{dir:ch.dir,mood:ch.mood,walkPhase:ch.walk,walking:ch.moving,celebrate:ch.celebrate>0?t:0,t});
+}
+function drawPortrait(id,mood,celebrate,t){
+  const cv=$(id); if(!cv) return;
+  const c2=cv.getContext('2d');
+  c2.clearRect(0,0,cv.width,cv.height);
+  drawFox(c2,cv.width/2,cv.height/2+8,cv.width*0.78,{dir:'S',mood,walkPhase:0,walking:false,celebrate:celebrate?t:0,t});
+}
+
+/* ================= 主循环 ================= */
+let lastT=0;
+function loop(t){
+  requestAnimationFrame(loop);
+  const dt=Math.min(50,t-lastT||16); lastT=t;
+  const ch=G.char;
+  if(G.screen==='play'){
+    G.levelTime+=dt/1000;
+    const sec=Math.floor(G.levelTime);
+    $('hTime').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+    // 角色沿路径移动
+    if(ch.path.length){
+      ch.moving=true;
+      const [tx,ty]=ch.path[0];
+      const dx=tx-ch.px, dy=ty-ch.py;
+      const dist=Math.hypot(dx,dy), step=dt*0.006;
+      ch.dir = Math.abs(dx)>Math.abs(dy) ? (dx>0?'E':'W') : (dy>0?'S':'N');
+      if(dist<=step){ ch.px=tx; ch.py=ty; ch.x=tx; ch.y=ty; ch.path.shift(); }
+      else { ch.px+=dx/dist*step; ch.py+=dy/dist*step; }
+      ch.walk+=dt*0.02;
+      if(!ch.path.length){
+        ch.moving=false;
+        if(G.pendingRotate){ const p=G.pendingRotate; G.pendingRotate=null; rotateAt(p.x,p.y); }
+      }
+    } else {
+      // 平滑归位（推镜子后的位移）
+      ch.px+=(ch.x-ch.px)*Math.min(1,dt*0.02);
+      ch.py+=(ch.y-ch.py)*Math.min(1,dt*0.02);
+      ch.moving=Math.hypot(ch.x-ch.px,ch.y-ch.py)>0.02;
+      if(ch.moving) ch.walk+=dt*0.02;
+    }
+    if(ch.celebrate>0 && ch.celebrate<900) ch.celebrate+=dt;
+  }
+  // 粒子
+  for(let i=G.particles.length-1;i>=0;i--){
+    const p=G.particles[i];
+    p.x+=p.vx; p.y+=p.vy; p.vy+=0.03; p.life-=dt*0.0016;
+    if(p.life<=0) G.particles.splice(i,1);
+  }
+  if(G.grid){ layout(); drawBoard(t); }
+  drawPortrait('foxStart','normal',false,t);
+  drawPortrait('foxIntro','normal',false,t);
+  drawPortrait('foxClear','happy',true,t);
+  drawPortrait('foxOver','sad',false,t);
+}
+requestAnimationFrame(loop);
+
+/* ================= 输入 ================= */
+function canvasCell(ev){
+  const r=canvas.getBoundingClientRect();
+  const mx=(ev.clientX-r.left)*canvas.width/r.width;
+  const my=(ev.clientY-r.top)*canvas.height/r.height;
+  const x=Math.floor((mx-board.ox)/board.cell), y=Math.floor((my-board.oy)/board.cell);
+  return {x,y};
+}
+canvas.addEventListener('pointerdown',ev=>{
+  AudioSys.init();
+  if(G.screen!=='play') return;
+  const {x,y}=canvasCell(ev);
+  if(x<0||y<0||x>=G.W||y>=G.H) return;
+  G.cursor={x,y};
+  const c=G.grid[y][x];
+  if((c.type==='mirror'||c.type==='splitter') && !c.fixed){
+    const adj=Math.abs(x-G.char.x)+Math.abs(y-G.char.y)===1;
+    if(adj){ G.char.dir = x>G.char.x?'E':x<G.char.x?'W':y>G.char.y?'S':'N'; rotateAt(x,y); }
+    else {
+      // 走到最近的相邻格再转
+      let best=null,bestLen=1e9;
+      for(const d of DIR_LIST){
+        const nx=x+DIRS[d][0], ny=y+DIRS[d][1];
+        if(!walkable(nx,ny)) continue;
+        const p=findPath(G.char.x,G.char.y,nx,ny);
+        if(p && p.length<bestLen){ bestLen=p.length; best=[nx,ny]; }
+      }
+      if(best){ G.pendingRotate={x,y}; walkTo(best[0],best[1]); }
+      else { AudioSys.bump(); showToast(t('toastCantReach')); }
+    }
+    return;
+  }
+  if(walkable(x,y)) walkTo(x,y);
+  else AudioSys.bump();
+});
+const KEYDIR={ArrowUp:'N',ArrowDown:'S',ArrowLeft:'W',ArrowRight:'E',w:'N',s:'S',a:'W',d:'E',W:'N',S:'S',A:'W',D:'E'};
+document.addEventListener('keydown',ev=>{
+  AudioSys.init();
+  if(G.screen!=='play') return;
+  if(KEYDIR[ev.key]){ ev.preventDefault(); stepChar(KEYDIR[ev.key]); G.cursor={x:G.char.x,y:G.char.y}; }
+  else if(ev.key===' '||ev.key==='Enter'){ ev.preventDefault(); rotateAdjacent(); }
+  else if(ev.key==='r'||ev.key==='R'){ loadLevel(G.levelIdx); showToast(t('toastRestart')); }
+  else if(ev.key==='m'||ev.key==='M'){ toggleMute(); }
+});
+function toggleMute(){
+  AudioSys.muted=!AudioSys.muted;
+  $('btnMute').textContent=AudioSys.muted?t('soundOff'):t('soundOn');
+}
+$('btnMute').onclick=()=>{ AudioSys.init(); toggleMute(); AudioSys.click(); };
+$('btnRestart').onclick=()=>{ AudioSys.init(); AudioSys.click(); if(G.screen==='play'){ loadLevel(G.levelIdx); showToast(t('toastRestart')); } };
+$('btnPlay').onclick=()=>{ AudioSys.init(); AudioSys.click(); startRun(); };
+$('btnGo').onclick=()=>{ AudioSys.init(); AudioSys.click(); show(null); G.screen='play'; G.startTime=performance.now(); showBubble(lvlLine(LEVELS[G.levelIdx])); };
+$('btnNext').onclick=()=>{
+  AudioSys.click();
+  if(G.levelIdx>=LEVELS.length-1){
+    G.overKind='win';
+    $('overTitle').textContent=t('overWin');
+    $('overLine').textContent=winLine();
+    $('overScore').textContent=G.score;
+    $('overDetail').innerHTML=t('overDetailWin', LEVELS.length, G.high);
+    G.screen='over'; show('scrOver');
+  } else showIntro(G.levelIdx+1);
+};
+$('btnAgain').onclick=()=>{ AudioSys.click(); startRun(); };
+function toggleLang(){ AudioSys.init(); AudioSys.click(); setLang(LANG==='en'?'zh':'en'); }
+$('btnLang').onclick=toggleLang;
+$('btnLangStart').onclick=toggleLang;
+
+/* ================= 测试接口 ================= */
+function apiWalkAdjacent(x,y){
+  for(const d of DIR_LIST){
+    const nx=x+DIRS[d][0], ny=y+DIRS[d][1];
+    if(walkable(nx,ny) && findPath(G.char.x,G.char.y,nx,ny)) { walkTo(nx,ny); return true; }
+  }
+  return false;
+}
+window.ML = {
+  G, LEVELS, traceBeams, checkWin, countLit, totalCrystals, loadLevel, showIntro, startRun,
+  setLang, getLang:()=>LANG,
+  setTestMode(v){ G.testMode=!!v; },
+  doRotate(x,y){ if(!apiWalkAdjacent(x,y)) return false; return rotateAt(x,y); },
+  doPush(x,y,dir){
+    const [dx,dy]=DIRS[dir];
+    const sx=x-dx, sy=y-dy;
+    if(!walkable(sx,sy) || !findPath(G.char.x,G.char.y,sx,sy)) return false;
+    walkTo(sx,sy); stepChar(dir);
+    return G.grid[y][x].type==='empty';
+  },
+  runSolution(idx){
+    showIntro(idx); show(null); G.screen='play';
+    for(const s of LEVELS[idx].solution){
+      if(s.a==='rot'){ if(!this.doRotate(s.x,s.y)) return {ok:false,why:'rotate fail '+s.x+','+s.y}; }
+      else if(s.a==='push'){ if(!this.doPush(s.x,s.y,s.dir)) return {ok:false,why:'push fail '+s.x+','+s.y}; }
+      if(G.won) break;
+    }
+    return {ok:G.won, moves:G.moves, par:G.par, lit:countLit(), total:totalCrystals()};
+  }
+};
+loadLevel(0);
+updateHUD();
+applyLang();
+</script>
+</body>
+</html>
