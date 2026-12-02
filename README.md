@@ -1,3 +1,5 @@
+[![make.fun · best-arcade-game-20261201-2000](https://make.fun/badge/best-arcade-game-20261201-2000.svg)](https://make.fun/bounty/best-arcade-game-20261201-2000?utm_source=github&utm_medium=readme&utm_campaign=best-arcade-game-20261201-2000) [![rank](https://make.fun/badge/best-arcade-game-20261201-2000/lixin1997-art/mirror-light/rank.svg)](https://make.fun/bounty/best-arcade-game-20261201-2000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-arcade-game-20261201-2000) [![reward](https://make.fun/badge/best-arcade-game-20261201-2000/lixin1997-art/mirror-light/reward.svg)](https://make.fun/bounty/best-arcade-game-20261201-2000?utm_source=github&utm_medium=readme&utm_campaign=best-arcade-game-20261201-2000)
+
 # 镜光谜阵 MIRROR LIGHT · 星光工坊大冒险
 
 一款原创的激光镜面益智游戏。主角是提着小灯的小狐狸「光匠」（英文名 Lumi the Light Keeper）——玩家操控光匠在棋盘上走动，
